@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bad Apple em Fourier</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="plane"></canvas>
+
+<div id="loading"><p id="loading-text">carregando coeficientes…</p></div>
+
+<header id="bar">
+  <button id="play" type="button" aria-label="Tocar">▶</button>
+  <span id="time" class="mono">0:00</span>
+  <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Posição no clipe">
+  <span id="duration" class="mono">0:00</span>
+  <button id="calc-toggle" type="button" aria-pressed="false">cálculos</button>
+  <div class="modes" role="group" aria-label="Modo dos epiciclos">
+    <button id="mode-clean" type="button" aria-pressed="true">normal</button>
+    <button id="mode-chaos" type="button" aria-pressed="false">caos</button>
+  </div>
+</header>
+
+<section id="calc" hidden aria-label="Cálculos">
+  <div id="calc-head">
+    <span>cálculos</span>
+    <button id="calc-close" type="button" aria-label="Fechar cálculos">×</button>
+  </div>
+  <p class="formula">z(t) = Σ c<sub>k</sub> · e<sup>i·k·t</sup></p>
+  <p class="explain">Cada termo é um círculo de raio |c<sub>k</sub>| que dá k voltas enquanto t dá uma. Encaixando um círculo na ponta do outro e somando todos, a ponta da corrente desenha a forma.</p>
+  <dl class="stats mono">
+    <dt>quadro</dt><dd id="s-frame"></dd>
+    <dt>tempo</dt><dd id="s-time"></dd>
+    <dt>contornos</dt><dd id="s-contours"></dd>
+    <dt>harmônicos</dt><dd id="s-harm"></dd>
+    <dt>caneta</dt><dd id="s-pen"></dd>
+  </dl>
+  <table class="mono">
+    <caption>maiores termos do maior contorno</caption>
+    <thead><tr><th>k</th><th>|c<sub>k</sub>|</th><th>fase</th></tr></thead>
+    <tbody id="terms"></tbody>
+  </table>
+</section>
+
+<script src="main.js"></script>
+</body>
+</html>

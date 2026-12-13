@@ -1,0 +1,5 @@
+media/
+data/
+.venv/
+__pycache__/
+.directory

@@ -16,12 +16,12 @@ const ctx = canvas.getContext("2d");
 const bar = $("bar");
 const seekInput = $("seek");
 const calc = $("calc");
+const audio = $("audio");
 
 let data, fps, imgW, imgH, total, K, M, duration, offsets, cosT, sinT;
 let mode = "clean";
-let playing = false;
-let clockStart = 0;
-let clockTime = 0;
+let audioSeen = -1;
+let audioSeenAt = 0;
 let dragging = false;
 let dpr = 1;
 const view = { w: 0, h: 0, cx: 0, cy: 0, s: 1 };
@@ -29,7 +29,16 @@ let cached = { index: -1 };
 let trail = [];
 let shownFrame = -1;
 
+function audioReady() {
+  if (audio.readyState >= 1) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    audio.addEventListener("loadedmetadata", ok, { once: true });
+    audio.addEventListener("error", () => fail(new Error(`${audio.getAttribute("src")}: não carregou`)), { once: true });
+  });
+}
+
 async function load() {
+  const ready = audioReady();
   const res = await fetch(BIN_URL);
   if (!res.ok) throw new Error(`${BIN_URL}: HTTP ${res.status}`);
   data = new DataView(await res.arrayBuffer());
@@ -60,6 +69,7 @@ async function load() {
       sinT[s * K + j] = Math.sin(a);
     }
   }
+  await ready;
 }
 
 function frameAt(index) {
@@ -218,26 +228,32 @@ function drawTrail(time) {
   }
 }
 
-function currentTime() {
-  return playing ? (performance.now() - clockStart) / 1000 : clockTime;
+function smoothTime() {
+  const t = audio.currentTime;
+  if (audio.paused) return t;
+  const now = performance.now();
+  if (t !== audioSeen) {
+    audioSeen = t;
+    audioSeenAt = now;
+  }
+  return t + Math.min((now - audioSeenAt) / 1000, 0.25);
 }
 
 function setPlaying(on) {
-  if (on === playing) return;
-  if (on) {
-    if (clockTime >= duration) clockTime = 0;
-    clockStart = performance.now() - clockTime * 1000;
-  } else {
-    clockTime = currentTime();
-  }
-  playing = on;
+  if (!on) return audio.pause();
+  if (audio.ended) audio.currentTime = 0;
+  audio.play().catch((err) => console.warn("o navegador recusou tocar o áudio:", err.name));
+}
+
+function showPlayState() {
+  const on = !audio.paused;
   $("play").textContent = on ? "❚❚" : "▶";
   $("play").setAttribute("aria-label", on ? "Pausar" : "Tocar");
 }
 
 function seek(t) {
-  clockTime = Math.min(Math.max(t, 0), duration);
-  if (playing) clockStart = performance.now() - clockTime * 1000;
+  audio.currentTime = Math.min(Math.max(t, 0), duration);
+  audioSeen = -1;
   trail = [];
 }
 
@@ -273,13 +289,8 @@ function updateCalc(frame, time, index, pen) {
 }
 
 function draw() {
-  let time = currentTime();
-  if (playing && time >= duration) {
-    setPlaying(false);
-    clockTime = duration;
-    time = duration;
-  }
-  const index = Math.min(Math.floor(time * fps), total - 1);
+  const time = smoothTime();
+  const index = Math.min(Math.floor(audio.currentTime * fps), total - 1);
   const frame = frameAt(index);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -344,7 +355,8 @@ function toggleCalc(open) {
 }
 
 function bindUi() {
-  $("play").addEventListener("click", () => setPlaying(!playing));
+  $("play").addEventListener("click", () => setPlaying(audio.paused));
+  for (const type of ["play", "pause", "ended"]) audio.addEventListener(type, showPlayState);
   $("mode-clean").addEventListener("click", () => setMode("clean"));
   $("mode-chaos").addEventListener("click", () => setMode("chaos"));
   $("calc-toggle").addEventListener("click", () => toggleCalc(calc.hidden));
@@ -364,7 +376,7 @@ function bindUi() {
     if (e.repeat) return;
     if (e.code === "Space" && !e.target.closest("button")) {
       e.preventDefault();
-      setPlaying(!playing);
+      setPlaying(audio.paused);
     } else if (e.key === "c" || e.key === "C") {
       setMode(mode === "clean" ? "chaos" : "clean");
     }

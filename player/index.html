@@ -13,36 +13,76 @@
 <div id="loading"><p id="loading-text">carregando coeficientes…</p></div>
 
 <header id="bar">
-  <button id="play" type="button" aria-label="Tocar">▶</button>
-  <span id="time" class="mono">0:00</span>
+  <button id="play" class="magnetic" type="button" aria-label="Tocar">▶</button>
+  <span id="time" class="readout">0:00</span>
   <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Posição no clipe">
-  <span id="duration" class="mono">0:00</span>
-  <button id="calc-toggle" type="button" aria-pressed="false">cálculos</button>
+  <span id="duration" class="readout">0:00</span>
+  <button id="calc-toggle" class="magnetic" type="button" aria-pressed="false">cálculos</button>
   <div class="modes" role="group" aria-label="Modo dos epiciclos">
-    <button id="mode-clean" type="button" aria-pressed="true">normal</button>
-    <button id="mode-chaos" type="button" aria-pressed="false">caos</button>
+    <button id="mode-clean" class="magnetic" type="button" aria-pressed="true">normal</button>
+    <button id="mode-chaos" class="magnetic" type="button" aria-pressed="false">caos</button>
   </div>
 </header>
 
-<section id="calc" hidden aria-label="Cálculos">
+<section id="calc" class="closed" aria-label="Cálculos e ajustes">
   <div id="calc-head">
-    <span>cálculos</span>
-    <button id="calc-close" type="button" aria-label="Fechar cálculos">×</button>
+    <div class="tabs" role="group" aria-label="Conteúdo da janela">
+      <button id="tab-math" type="button" aria-pressed="true">cálculos</button>
+      <button id="tab-settings" type="button" aria-pressed="false">ajustes</button>
+    </div>
+    <button id="calc-close" type="button" aria-label="Fechar janela">×</button>
   </div>
-  <p class="formula">z(t) = Σ c<sub>k</sub> · e<sup>i·k·t</sup></p>
-  <p class="explain">Cada termo é um círculo de raio |c<sub>k</sub>| que dá k voltas enquanto t dá uma. Encaixando um círculo na ponta do outro e somando todos, a ponta da corrente desenha a forma.</p>
-  <dl class="stats mono">
-    <dt>quadro</dt><dd id="s-frame"></dd>
-    <dt>tempo</dt><dd id="s-time"></dd>
-    <dt>contornos</dt><dd id="s-contours"></dd>
-    <dt>harmônicos</dt><dd id="s-harm"></dd>
-    <dt>caneta</dt><dd id="s-pen"></dd>
-  </dl>
-  <table class="mono">
-    <caption>maiores termos do maior contorno</caption>
-    <thead><tr><th>k</th><th>|c<sub>k</sub>|</th><th>fase</th></tr></thead>
-    <tbody id="terms"></tbody>
-  </table>
+
+  <div id="pane-math" class="pane">
+    <p class="formula">z(t) = Σ c<sub>k</sub> · e<sup>i·k·t</sup></p>
+    <p class="explain">Cada termo é um círculo de raio |c<sub>k</sub>| que dá k voltas enquanto t dá uma. Encaixando um círculo na ponta do outro e somando todos, a ponta da corrente desenha a forma.</p>
+    <dl class="stats">
+      <dt>quadro</dt><dd id="s-frame"></dd>
+      <dt>tempo</dt><dd id="s-time"></dd>
+      <dt>contornos</dt><dd id="s-contours"></dd>
+      <dt>harmônicos</dt><dd id="s-harm"></dd>
+      <dt>caneta</dt><dd id="s-pen"></dd>
+    </dl>
+    <table>
+      <caption>maiores termos do maior contorno</caption>
+      <thead><tr><th>k</th><th>|c<sub>k</sub>|</th><th>fase</th></tr></thead>
+      <tbody id="terms"></tbody>
+    </table>
+  </div>
+
+  <div id="pane-settings" class="pane" hidden>
+    <fieldset>
+      <legend>harmônicos</legend>
+      <label class="slider">
+        <input id="harmonics" type="range" min="1" max="48" step="1" value="48">
+        <output id="harmonics-out" for="harmonics"></output>
+      </label>
+      <p class="hint">Poucos termos derretem a forma. Muitos deixam fiel.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>cores</legend>
+      <div class="colors">
+        <label><input id="ink" type="color"> forma</label>
+        <label><input id="paper" type="color"> fundo</label>
+      </div>
+      <div id="presets" class="presets"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>rastro da caneta</legend>
+      <label class="slider">
+        <span>duração</span>
+        <input id="trail-length" type="range" min="0" max="6" step="0.1" value="1.5">
+        <output id="trail-length-out" for="trail-length"></output>
+      </label>
+      <label class="slider">
+        <span>opacidade</span>
+        <input id="trail-opacity" type="range" min="0" max="1" step="0.05" value="0.9">
+        <output id="trail-opacity-out" for="trail-opacity"></output>
+      </label>
+    </fieldset>
+  </div>
 </section>
 
 <script src="main.js"></script>

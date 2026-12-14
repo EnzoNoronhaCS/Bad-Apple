@@ -2,7 +2,8 @@ const BIN_URL = "../data/badapple.bin";
 const HEADER_SIZE = 19;
 const SAMPLES = 200;
 const MAX_CIRCLES = 40;
-const TOP_TERMS = 10;
+const BAR_HEIGHT = 38;
+const FULL_EVERY_MS = 100;
 const SPOT_RADIUS = 220;
 const STORAGE_KEY = "badapple-fourier-colors";
 const TAU = Math.PI * 2;
@@ -31,8 +32,9 @@ let dpr = 1;
 const view = { w: 0, h: 0, cx: 0, cy: 0, s: 1 };
 let cachedFrame = { index: -1 };
 let cachedPath = { index: -1, n: -1 };
-let shownFrame = -1;
-let shownN = -1;
+let region = null;
+let lastDraw = 0;
+let lastFull = 0;
 const pointer = { x: 0, y: 0, active: false };
 const settings = { ink: PRESETS[0].ink, paper: PRESETS[0].paper, n: 1, lineWidth: 3, lineOpacity: 1 };
 let mid = { r: 128, g: 128, b: 128 };
@@ -160,17 +162,33 @@ function resize() {
   view.h = window.innerHeight;
   canvas.width = Math.round(view.w * dpr);
   canvas.height = Math.round(view.h * dpr);
-  view.cx = view.w / 2;
-  view.cy = view.h / 2 - 19;
+}
+
+function targetRegion() {
+  const h = view.h - BAR_HEIGHT;
+  if (calc.classList.contains("closed")) return { x: 0, y: 0, w: view.w, h };
+  const w = Math.max(view.w - calc.offsetWidth, 160);
+  const rh = Math.min(h, (w * imgH) / imgW + 48);
+  return { x: view.w - w, y: h - rh, w, h: rh };
+}
+
+function layoutView(dt) {
+  const target = targetRegion();
+  if (!region || reducedMotion) region = target;
+  const k = Math.min(1, dt * 10);
+  for (const key of ["x", "y", "w", "h"]) region[key] += (target[key] - region[key]) * k;
   const aspect = imgW / imgH;
-  view.s = Math.min((view.w - 48) / (2 * aspect), (view.h - 86) / 2);
+  view.s = Math.max(Math.min((region.w - 48) / (2 * aspect), (region.h - 48) / 2), 10);
+  view.cx = region.x + region.w / 2;
+  view.cy = region.y + region.h / 2;
 }
 
 function drawGrid() {
-  const left = -view.cx / view.s;
-  const right = (view.w - view.cx) / view.s;
-  const top = view.cy / view.s;
-  const bottom = -(view.h - view.cy) / view.s;
+  const R = region;
+  const left = (R.x - view.cx) / view.s;
+  const right = (R.x + R.w - view.cx) / view.s;
+  const top = (view.cy - R.y) / view.s;
+  const bottom = (view.cy - R.y - R.h) / view.s;
   const step = 0.25;
   const isMajor = (v) => Math.abs(v / 0.5 - Math.round(v / 0.5)) < 1e-6;
 
@@ -180,34 +198,36 @@ function drawGrid() {
   for (let v = Math.ceil(left / step) * step; v <= right; v += step) {
     const px = Math.round(sx(v)) + 0.5;
     const p = isMajor(v) ? major : minor;
-    p.moveTo(px, 0);
-    p.lineTo(px, view.h);
+    p.moveTo(px, R.y);
+    p.lineTo(px, R.y + R.h);
   }
   for (let v = Math.ceil(bottom / step) * step; v <= top; v += step) {
     const py = Math.round(sy(v)) + 0.5;
     const p = isMajor(v) ? major : minor;
-    p.moveTo(0, py);
-    p.lineTo(view.w, py);
+    p.moveTo(R.x, py);
+    p.lineTo(R.x + R.w, py);
   }
-  ctx.strokeStyle = tone(0.16);
+  ctx.strokeStyle = tone(0.3);
   ctx.stroke(minor);
-  ctx.strokeStyle = tone(0.32);
+  ctx.strokeStyle = tone(0.55);
   ctx.stroke(major);
 
-  ctx.strokeStyle = tone(0.75);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = tone(1);
   ctx.beginPath();
-  ctx.moveTo(0, Math.round(sy(0)) + 0.5);
-  ctx.lineTo(view.w, Math.round(sy(0)) + 0.5);
-  ctx.moveTo(Math.round(sx(0)) + 0.5, 0);
-  ctx.lineTo(Math.round(sx(0)) + 0.5, view.h);
+  ctx.moveTo(R.x, Math.round(sy(0)) + 0.5);
+  ctx.lineTo(R.x + R.w, Math.round(sy(0)) + 0.5);
+  ctx.moveTo(Math.round(sx(0)) + 0.5, R.y);
+  ctx.lineTo(Math.round(sx(0)) + 0.5, R.y + R.h);
   ctx.stroke();
 
   const aspect = imgW / imgH;
-  ctx.strokeStyle = tone(0.45);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = tone(0.7);
   ctx.strokeRect(Math.round(sx(-aspect)) + 0.5, Math.round(sy(1)) + 0.5, Math.round(2 * aspect * view.s), Math.round(2 * view.s));
 
-  ctx.fillStyle = tone(0.9);
-  ctx.font = "10px 'IBM Plex Mono', ui-monospace, monospace";
+  ctx.fillStyle = tone(1);
+  ctx.font = "11px 'IBM Plex Mono', ui-monospace, monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   for (let v = Math.ceil(left / 0.5) * 0.5; v <= right; v += 0.5) {
@@ -239,7 +259,7 @@ function drawChain(links, circleAlpha, armAlpha) {
     arms.moveTo(sx(l.x), sy(l.y));
     arms.lineTo(sx(l.nx), sy(l.ny));
   }
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.25;
   ctx.strokeStyle = tone(circleAlpha);
   ctx.stroke(circles);
   ctx.strokeStyle = tone(armAlpha);
@@ -336,33 +356,59 @@ function loadColors() {
 const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const signed = (v, digits, width) => ((v < 0 ? "−" : "+") + Math.abs(v).toFixed(digits)).padStart(width);
 
-function updateCalc(frame, time, index, pen) {
+const DEG = 180 / Math.PI;
+const wrapDeg = (a) => a - 360 * Math.round(a / 360);
+const COLUMNS = ["#", "k", "Re(cₖ)", "Im(cₖ)", "|cₖ|", "φ (°)", "k·t+φ (°)", "termo x", "termo y", "soma x", "soma y", ""];
+const WIDTHS = [4, 5, 10, 10, 9, 8, 10, 10, 10, 10, 10, 3];
+const row = (cells) => cells.map((c, i) => String(c).padStart(WIDTHS[i])).join("");
+
+function fullCalc(frame, t, n) {
+  const tm = ((t % TAU) + TAU) % TAU;
+  const lines = [];
+  const count = frame.contours.length;
+  frame.contours.forEach((c, i) => {
+    lines.push(`contorno ${i + 1} de ${count} · ${c.hole ? "buraco" : "externo"} · ${2 * n + 1} termos`);
+    lines.push(row(COLUMNS));
+    let x = c.re[M];
+    let y = c.im[M];
+    const r0 = Math.hypot(x, y);
+    const p0 = Math.atan2(y, x) * DEG;
+    lines.push(row([0, signed(0, 0, 4), signed(x, 5, 9), signed(y, 5, 9), r0.toFixed(5), signed(p0, 1, 7), signed(p0, 1, 8), signed(x, 5, 9), signed(y, 5, 9), signed(x, 5, 9), signed(y, 5, 9), "c₀"]));
+    let step = 0;
+    for (const j of termsInUse(c, n)) {
+      step++;
+      const k = j - M;
+      const r = Math.hypot(c.re[j], c.im[j]);
+      const phase = Math.atan2(c.im[j], c.re[j]);
+      const angle = k * tm + phase;
+      const tx = r * Math.cos(angle);
+      const ty = r * Math.sin(angle);
+      x += tx;
+      y += ty;
+      lines.push(row([step, signed(k, 0, 4), signed(c.re[j], 5, 9), signed(c.im[j], 5, 9), r.toFixed(5), signed(phase * DEG, 1, 7), signed(wrapDeg(angle * DEG), 1, 8), signed(tx, 5, 9), signed(ty, 5, 9), signed(x, 5, 9), signed(y, 5, 9), step <= MAX_CIRCLES ? "●" : "·"]));
+    }
+    lines.push(`z(t) = ${signed(x, 5, 9)} ${y < 0 ? "−" : "+"} ${Math.abs(y).toFixed(5)}·i`);
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+
+function updateCalc(frame, time, index, pen, t, now) {
   $("s-frame").textContent = `${String(index).padStart(4)} / ${total - 1}`;
-  $("s-time").textContent = `${time.toFixed(2).padStart(6)} s`;
+  $("s-time").textContent = `${time.toFixed(3).padStart(7)} s`;
+  $("s-t").textContent = `${(((t % TAU) + TAU) % TAU).toFixed(4)} rad`;
   $("s-contours").textContent = String(frame.contours.length).padStart(3);
   $("s-harm").textContent = `${String(settings.n).padStart(2)} de ${M}  (${String(2 * settings.n + 1).padStart(2)} termos)`;
   $("s-pen").textContent = pen ? `x ${signed(pen.x, 4, 8)}  y ${signed(pen.y, 4, 8)}` : "—";
-
-  if (index === shownFrame && settings.n === shownN) return;
-  shownFrame = index;
-  shownN = settings.n;
-  const body = $("terms");
-  body.replaceChildren();
-  const c = frame.contours[0];
-  if (!c) return;
-  let count = 0;
-  for (const j of termsInUse(c, settings.n)) {
-    if (count++ === TOP_TERMS) break;
-    const r = Math.hypot(c.re[j], c.im[j]);
-    const phase = (Math.atan2(c.im[j], c.re[j]) * 180) / Math.PI;
-    const row = body.insertRow();
-    row.insertCell().textContent = signed(j - M, 0, 4);
-    row.insertCell().textContent = r.toFixed(5);
-    row.insertCell().textContent = `${signed(phase, 1, 7)}°`;
-  }
+  if ($("pane-math").hidden || now - lastFull < FULL_EVERY_MS) return;
+  lastFull = now;
+  $("full").textContent = fullCalc(frame, t, settings.n);
 }
 
-function draw() {
+function draw(now) {
+  const dt = lastDraw ? (now - lastDraw) / 1000 : 0;
+  lastDraw = now;
+  layoutView(dt);
   const time = smoothTime();
   const index = Math.min(Math.floor(audio.currentTime * fps), total - 1);
   const frame = frameAt(index);
@@ -371,6 +417,10 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = settings.paper;
   ctx.fillRect(0, 0, view.w, view.h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(region.x, region.y, region.w, region.h);
+  ctx.clip();
   drawSpotlight();
 
   ctx.setTransform(dpr * view.s, 0, 0, -dpr * view.s, dpr * view.cx, dpr * view.cy);
@@ -386,15 +436,16 @@ function draw() {
   for (const c of frame.contours) {
     const result = chain(c, t, n);
     pens.push(result.pen);
-    drawChain(result.links, 0.3, 0.5);
+    drawChain(result.links, 0.6, 0.85);
   }
   drawPenLine(path);
   drawPens(pens);
+  ctx.restore();
   const pen = pens[0] || null;
 
   $("time").textContent = clockText(time);
   if (!dragging) seekInput.value = time;
-  if (!calc.classList.contains("closed")) updateCalc(frame, time, index, pen);
+  if (!calc.classList.contains("closed")) updateCalc(frame, time, index, pen, t, now);
 
   requestAnimationFrame(draw);
 }
@@ -408,7 +459,7 @@ function wake() {
 function toggleCalc(open) {
   calc.classList.toggle("closed", !open);
   $("calc-toggle").setAttribute("aria-pressed", String(open));
-  shownFrame = -1;
+  lastFull = 0;
 }
 
 function showPane(name) {
@@ -416,7 +467,7 @@ function showPane(name) {
   $("pane-settings").hidden = name !== "settings";
   $("tab-math").setAttribute("aria-pressed", String(name === "math"));
   $("tab-settings").setAttribute("aria-pressed", String(name === "settings"));
-  shownFrame = -1;
+  lastFull = 0;
 }
 
 function bindRange(id, format, apply) {
@@ -501,22 +552,6 @@ function bindUi() {
   document.documentElement.addEventListener("pointerleave", () => (pointer.active = false));
   window.addEventListener("resize", resize);
 
-  const head = $("calc-head");
-  let grab = null;
-  head.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("button")) return;
-    const box = calc.getBoundingClientRect();
-    grab = { dx: e.clientX - box.left, dy: e.clientY - box.top };
-    head.setPointerCapture(e.pointerId);
-  });
-  head.addEventListener("pointermove", (e) => {
-    if (!grab) return;
-    const box = calc.getBoundingClientRect();
-    calc.style.left = `${Math.min(Math.max(e.clientX - grab.dx, 0), window.innerWidth - box.width)}px`;
-    calc.style.top = `${Math.min(Math.max(e.clientY - grab.dy, 0), window.innerHeight - 40)}px`;
-    calc.style.right = "auto";
-  });
-  head.addEventListener("pointerup", () => (grab = null));
 
   bindSettings();
   bindMagnetic();

@@ -35,15 +35,13 @@
     <dl class="stats">
       <dt>quadro</dt><dd id="s-frame"></dd>
       <dt>tempo</dt><dd id="s-time"></dd>
+      <dt>t = 2π·fps·tempo</dt><dd id="s-t"></dd>
       <dt>contornos</dt><dd id="s-contours"></dd>
       <dt>harmônicos</dt><dd id="s-harm"></dd>
-      <dt>caneta</dt><dd id="s-pen"></dd>
+      <dt>caneta 1</dt><dd id="s-pen"></dd>
     </dl>
-    <table>
-      <caption>maiores termos do maior contorno</caption>
-      <thead><tr><th>k</th><th>|c<sub>k</sub>|</th><th>fase</th></tr></thead>
-      <tbody id="terms"></tbody>
-    </table>
+    <p class="explain">Cada contorno começa em c<sub>0</sub> e soma os termos do maior para o menor raio. Cada termo é c<sub>k</sub>·e<sup>i·k·t</sup> = |c<sub>k</sub>|·(cos(k·t+φ), sen(k·t+φ)). A coluna soma é a ponta da corrente depois daquele círculo, e a última linha é o ponto exato z(t). ● marca os círculos desenhados na tela.</p>
+    <pre id="full" class="full"></pre>
   </div>
 
   <div id="pane-settings" class="pane" hidden>

@@ -2,9 +2,7 @@ const BIN_URL = "../data/badapple.bin";
 const HEADER_SIZE = 19;
 const SAMPLES = 200;
 const MAX_CIRCLES = 40;
-const CLEAN_PERIOD = 4;
 const TOP_TERMS = 10;
-const JUMP = 0.25;
 const SPOT_RADIUS = 220;
 const STORAGE_KEY = "badapple-fourier-colors";
 const TAU = Math.PI * 2;
@@ -20,14 +18,12 @@ const PRESETS = [
 const $ = (id) => document.getElementById(id);
 const canvas = $("plane");
 const ctx = canvas.getContext("2d");
-const bar = $("bar");
 const seekInput = $("seek");
 const calc = $("calc");
 const audio = $("audio");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let data, fps, imgW, imgH, total, K, M, duration, offsets, cosT, sinT;
-let mode = "clean";
 let audioSeen = -1;
 let audioSeenAt = 0;
 let dragging = false;
@@ -35,11 +31,10 @@ let dpr = 1;
 const view = { w: 0, h: 0, cx: 0, cy: 0, s: 1 };
 let cachedFrame = { index: -1 };
 let cachedPath = { index: -1, n: -1 };
-let trail = [];
 let shownFrame = -1;
 let shownN = -1;
 const pointer = { x: 0, y: 0, active: false };
-const settings = { ink: PRESETS[0].ink, paper: PRESETS[0].paper, n: 1, trailSeconds: 1.5, trailOpacity: 0.9 };
+const settings = { ink: PRESETS[0].ink, paper: PRESETS[0].paper, n: 1, lineWidth: 3, lineOpacity: 1 };
 let mid = { r: 128, g: 128, b: 128 };
 
 function audioReady() {
@@ -166,7 +161,7 @@ function resize() {
   canvas.width = Math.round(view.w * dpr);
   canvas.height = Math.round(view.h * dpr);
   view.cx = view.w / 2;
-  view.cy = view.h / 2 + 19;
+  view.cy = view.h / 2 - 19;
   const aspect = imgW / imgH;
   view.s = Math.min((view.w - 48) / (2 * aspect), (view.h - 86) / 2);
 }
@@ -226,7 +221,7 @@ function drawGrid() {
 }
 
 function drawSpotlight() {
-  if (!pointer.active || bar.classList.contains("idle")) return;
+  if (!pointer.active) return;
   const g = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, SPOT_RADIUS);
   g.addColorStop(0, tone(0.13));
   g.addColorStop(1, tone(0));
@@ -251,24 +246,35 @@ function drawChain(links, circleAlpha, armAlpha) {
   ctx.stroke(arms);
 }
 
-function drawTrail(time) {
-  ctx.lineWidth = 2;
-  ctx.lineCap = "round";
-  for (let i = 1; i < trail.length; i++) {
-    const fade = 1 - (time - trail[i].t) / settings.trailSeconds;
-    ctx.strokeStyle = tone(Math.max(0, fade) * settings.trailOpacity);
-    ctx.beginPath();
-    ctx.moveTo(sx(trail[i - 1].x), sy(trail[i - 1].y));
-    ctx.lineTo(sx(trail[i].x), sy(trail[i].y));
-    ctx.stroke();
-  }
+function drawPenLine(path) {
+  const w = settings.lineWidth;
+  ctx.save();
+  ctx.globalAlpha = settings.lineOpacity;
+  ctx.setTransform(dpr * view.s, 0, 0, -dpr * view.s, dpr * view.cx, dpr * view.cy);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = (w + 2) / view.s;
+  ctx.stroke(path);
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = w / view.s;
+  ctx.stroke(path);
+  ctx.restore();
 }
 
-function drawPen(pen) {
-  ctx.fillStyle = "#d8432a";
-  ctx.beginPath();
-  ctx.arc(sx(pen.x), sy(pen.y), 3.5, 0, TAU);
-  ctx.fill();
+function drawPens(pens) {
+  const r = settings.lineWidth / 2 + 2;
+  ctx.save();
+  ctx.globalAlpha = settings.lineOpacity;
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 1.5;
+  for (const p of pens) {
+    ctx.beginPath();
+    ctx.arc(sx(p.x), sy(p.y), r, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function smoothTime() {
@@ -297,14 +303,6 @@ function showPlayState() {
 function seek(t) {
   audio.currentTime = Math.min(Math.max(t, 0), duration);
   audioSeen = -1;
-  trail = [];
-}
-
-function setMode(next) {
-  mode = next;
-  $("mode-clean").setAttribute("aria-pressed", String(mode === "clean"));
-  $("mode-chaos").setAttribute("aria-pressed", String(mode === "chaos"));
-  trail = [];
 }
 
 const hexToRgb = (hex) => ({ r: parseInt(hex.slice(1, 3), 16), g: parseInt(hex.slice(3, 5), 16), b: parseInt(hex.slice(5, 7), 16) });
@@ -377,30 +375,22 @@ function draw() {
 
   ctx.setTransform(dpr * view.s, 0, 0, -dpr * view.s, dpr * view.cx, dpr * view.cy);
   ctx.fillStyle = settings.ink;
-  ctx.fill(silhouette(frame, n), "evenodd");
+  const path = silhouette(frame, n);
+  ctx.fill(path, "evenodd");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   drawGrid();
 
-  let pen = null;
-  if (mode === "clean" && frame.contours.length) {
-    const result = chain(frame.contours[0], (TAU * time) / CLEAN_PERIOD, n);
-    pen = result.pen;
-    const last = trail[trail.length - 1];
-    if (last && Math.hypot(pen.x - last.x, pen.y - last.y) > JUMP) trail = [];
-    if (!trail.length || time > trail[trail.length - 1].t) trail.push({ x: pen.x, y: pen.y, t: time });
-    while (trail.length && time - trail[0].t > settings.trailSeconds) trail.shift();
-    drawChain(result.links, 0.55, 0.85);
-    drawTrail(time);
-    drawPen(pen);
-  } else if (mode === "chaos") {
-    const t = TAU * time * fps;
-    frame.contours.forEach((c, i) => {
-      const result = chain(c, t, n);
-      if (i === 0) pen = result.pen;
-      drawChain(result.links, 0.3, 0.5);
-    });
+  const t = TAU * time * fps;
+  const pens = [];
+  for (const c of frame.contours) {
+    const result = chain(c, t, n);
+    pens.push(result.pen);
+    drawChain(result.links, 0.3, 0.5);
   }
+  drawPenLine(path);
+  drawPens(pens);
+  const pen = pens[0] || null;
 
   $("time").textContent = clockText(time);
   if (!dragging) seekInput.value = time;
@@ -411,11 +401,8 @@ function draw() {
 
 let idleTimer;
 function wake() {
-  bar.classList.remove("idle");
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-    if (!bar.matches(":hover") && !dragging) bar.classList.add("idle");
-  }, 2500);
+  idleTimer = setTimeout(() => (pointer.active = false), 2500);
 }
 
 function toggleCalc(open) {
@@ -447,12 +434,9 @@ function bindSettings() {
   const harmonics = $("harmonics");
   harmonics.max = M;
   harmonics.value = M;
-  bindRange("harmonics", (v) => `${String(v).padStart(2)}/${M}`, (v) => {
-    settings.n = v;
-    trail = [];
-  });
-  bindRange("trail-length", (v) => `${v.toFixed(1)} s`, (v) => (settings.trailSeconds = v));
-  bindRange("trail-opacity", (v) => `${Math.round(v * 100)}%`, (v) => (settings.trailOpacity = v));
+  bindRange("harmonics", (v) => `${String(v).padStart(2)}/${M}`, (v) => (settings.n = v));
+  bindRange("line-width", (v) => `${v.toFixed(1)} px`, (v) => (settings.lineWidth = v));
+  bindRange("line-opacity", (v) => `${Math.round(v * 100)}%`, (v) => (settings.lineOpacity = v));
 
   $("ink").addEventListener("input", (e) => setColors(e.target.value, settings.paper));
   $("paper").addEventListener("input", (e) => setColors(settings.ink, e.target.value));
@@ -485,8 +469,6 @@ function bindMagnetic() {
 function bindUi() {
   $("play").addEventListener("click", () => setPlaying(audio.paused));
   for (const type of ["play", "pause", "ended"]) audio.addEventListener(type, showPlayState);
-  $("mode-clean").addEventListener("click", () => setMode("clean"));
-  $("mode-chaos").addEventListener("click", () => setMode("chaos"));
   $("calc-toggle").addEventListener("click", () => toggleCalc(calc.classList.contains("closed")));
   $("calc-close").addEventListener("click", () => toggleCalc(false));
   $("tab-math").addEventListener("click", () => showPane("math"));
@@ -507,8 +489,6 @@ function bindUi() {
     if (e.code === "Space" && !e.target.closest("button")) {
       e.preventDefault();
       setPlaying(audio.paused);
-    } else if (e.key === "c" || e.key === "C") {
-      setMode(mode === "clean" ? "chaos" : "clean");
     }
     wake();
   });

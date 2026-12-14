@@ -46,12 +46,10 @@ Opções do conversor: `--video`, `--width` (480), `--otsu`, `--min-area` (30), 
 | | |
 |---|---|
 | espaço | tocar / pausar |
-| `C` | alterna entre modo normal e modo caos |
-| barra de progresso | clique ou arraste para pular |
-| cálculos | fórmula, termos ao vivo e ajustes (cores, harmônicos, rastro) |
+| barra de progresso (embaixo) | clique ou arraste para pular |
+| cálculos | fórmula, termos ao vivo e ajustes (harmônicos, cores, linha da caneta) |
 
-- **Modo normal:** uma corrente de até 40 círculos no maior contorno, girando devagar, com rastro.
-- **Modo caos:** correntes em todos os contornos, girando uma volta por quadro do clipe.
+Cada contorno tem a sua corrente de até 40 círculos, girando uma volta por quadro do clipe. Como a caneta dá a volta inteira a cada quadro, o traço dela é o próprio contorno, desenhado como uma linha branca com borda preta, visível sobre o fundo e sobre as formas.
 
 ## Estrutura
 

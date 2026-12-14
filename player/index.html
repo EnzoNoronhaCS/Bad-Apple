@@ -12,17 +12,13 @@
 
 <div id="loading"><p id="loading-text">carregando coeficientes…</p></div>
 
-<header id="bar">
+<footer id="bar">
   <button id="play" class="magnetic" type="button" aria-label="Tocar">▶</button>
   <span id="time" class="readout">0:00</span>
   <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Posição no clipe">
   <span id="duration" class="readout">0:00</span>
   <button id="calc-toggle" class="magnetic" type="button" aria-pressed="false">cálculos</button>
-  <div class="modes" role="group" aria-label="Modo dos epiciclos">
-    <button id="mode-clean" class="magnetic" type="button" aria-pressed="true">normal</button>
-    <button id="mode-chaos" class="magnetic" type="button" aria-pressed="false">caos</button>
-  </div>
-</header>
+</footer>
 
 <section id="calc" class="closed" aria-label="Cálculos e ajustes">
   <div id="calc-head">
@@ -70,16 +66,16 @@
     </fieldset>
 
     <fieldset>
-      <legend>rastro da caneta</legend>
+      <legend>linha da caneta</legend>
       <label class="slider">
-        <span>duração</span>
-        <input id="trail-length" type="range" min="0" max="6" step="0.1" value="1.5">
-        <output id="trail-length-out" for="trail-length"></output>
+        <span>espessura</span>
+        <input id="line-width" type="range" min="1" max="6" step="0.5" value="3">
+        <output id="line-width-out" for="line-width"></output>
       </label>
       <label class="slider">
         <span>opacidade</span>
-        <input id="trail-opacity" type="range" min="0" max="1" step="0.05" value="0.9">
-        <output id="trail-opacity-out" for="trail-opacity"></output>
+        <input id="line-opacity" type="range" min="0" max="1" step="0.05" value="1">
+        <output id="line-opacity-out" for="line-opacity"></output>
       </label>
     </fieldset>
   </div>

@@ -59,7 +59,7 @@ button:focus-visible, input:focus-visible { outline: 1px solid var(--pen); outli
 
 #bar {
   position: fixed;
-  top: 0;
+  bottom: 0;
   left: 0;
   right: 0;
   height: 38px;
@@ -68,12 +68,9 @@ button:focus-visible, input:focus-visible { outline: 1px solid var(--pen); outli
   gap: 12px;
   padding: 0 12px;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
-  border-bottom: 1px solid var(--ink);
-  transition: opacity 400ms var(--ease), transform 400ms var(--ease);
+  border-top: 1px solid var(--ink);
   z-index: 5;
 }
-
-#bar.idle { opacity: 0; transform: translateY(-6px); }
 
 #play {
   width: 32px;
@@ -114,13 +111,9 @@ input[type="range"]::-webkit-slider-thumb {
 
 #seek { flex: 1; }
 
-.modes { display: flex; }
-.modes button + button { margin-left: -1px; }
-.modes button { border-color: var(--ink); }
-
 #calc {
   position: fixed;
-  top: 54px;
+  top: 16px;
   right: 16px;
   width: 340px;
   max-width: calc(100vw - 32px);
@@ -134,7 +127,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 #calc.closed {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(6px);
   visibility: hidden;
   pointer-events: none;
 }
